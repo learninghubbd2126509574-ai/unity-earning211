@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
-import { collection, addDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db, collection, addDoc } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 import {
   PenTool,

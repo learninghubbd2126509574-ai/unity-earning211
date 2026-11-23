@@ -27,8 +27,7 @@ import { ProjectSubmissionDoc, checkAndApplyAutoRejection } from '../lib/project
 import { DataEntryProjectWorkspaceModal } from '../components/DataEntryProjectWorkspaceModal';
 import { ProjectCountdownTimer } from '../components/ProjectCountdownTimer';
 import { useAuth } from '../contexts/AuthContext';
-import { db } from '../lib/firebase';
-import { collection, onSnapshot, query, where, doc, getDoc } from 'firebase/firestore';
+import { db, collection, onSnapshot, query, where, doc, getDoc } from '../lib/portalDb';
 
 export const DataEntryWork = () => {
   return (

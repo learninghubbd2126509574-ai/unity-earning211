@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import React, { useEffect, useState } from 'react';
-import { db, doc, getDoc, onSnapshot, collection, addDoc, updateDoc, increment } from '../lib/firebase';
+import { db, doc, getDoc, onSnapshot, collection, addDoc, updateDoc, increment } from '../lib/portalDb';
 import { cn } from '../lib/utils';
 import { PinLockScreen } from './PinLockScreen';
 import { UnifiedAuth } from './UnifiedAuth';

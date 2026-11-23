@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db, doc, onSnapshot } from '../lib/portalDb';
 import { ShieldCheck, Delete, RotateCcw, Lock, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 

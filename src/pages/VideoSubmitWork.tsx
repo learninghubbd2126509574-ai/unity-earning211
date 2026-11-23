@@ -12,8 +12,7 @@ import {
   RefreshCw,
   Info
 } from 'lucide-react';
-import { db } from '../lib/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { db, collection, addDoc } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 export interface VideoPromptTask {

@@ -1,4 +1,4 @@
-import { normalizePhoneDigits } from './firebase';
+import { normalizePhoneDigits } from './portalDb';
 
 export const DIRECT_SESSION_KEY = 'unity_direct_portal_session';
 export const DIRECT_USERS_MIRROR_KEY = 'unity_direct_users_mirror';

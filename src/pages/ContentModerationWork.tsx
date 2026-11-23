@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '../lib/firebase';
-import { collection, addDoc, query, where, onSnapshot } from 'firebase/firestore';
+import { db, collection, addDoc, query, where, onSnapshot } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 import { 
   ShieldCheck, 

@@ -26,8 +26,7 @@ import { DataEntryProjectDef, downloadProjectExcel, getProjectSampleRecords } fr
 import { ProjectSubmissionDoc, submitDataEntryProject, checkAndApplyAutoRejection } from '../lib/projectSubmissionService';
 import { ProjectCountdownTimer } from './ProjectCountdownTimer';
 import { useAuth } from '../contexts/AuthContext';
-import { db } from '../lib/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { db, doc, updateDoc } from '../lib/portalDb';
 
 interface WorkspaceModalProps {
   project: DataEntryProjectDef;

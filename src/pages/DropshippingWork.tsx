@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
 import { Package, Truck } from 'lucide-react';
-import { db } from '../lib/firebase';
-import { doc, updateDoc, increment } from 'firebase/firestore';
+import { db, doc, updateDoc, increment } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 const DROPSHIP_PRODUCTS = [

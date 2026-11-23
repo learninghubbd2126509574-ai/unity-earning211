@@ -1,0 +1,32 @@
+{
+  "settings": {
+    "appConfig": {
+      "id": "appConfig",
+      "accessPin": "1234"
+    },
+    "support": {
+      "id": "support",
+      "telegramUrl": "https://t.me/unityearning",
+      "whatsappUrl": "https://whatsapp.com/channel/0029VbB4RqI3mFY5nkzbCs0p",
+      "videoUrl": "https://youtube.com",
+      "logoUrl": ""
+    },
+    "globalNotice": {
+      "id": "globalNotice",
+      "message": "",
+      "isActive": false
+    },
+    "dataEntryConfig": {
+      "id": "dataEntryConfig",
+      "isVideoRequired": true
+    },
+    "customPopup": {
+      "id": "customPopup",
+      "title": "অফিশিয়াল জরুরি নোটিশ",
+      "message": "",
+      "buttonText": "বুঝেছি / ঠিক আছে",
+      "isActive": false
+    }
+  },
+  "submissions": {}
+}

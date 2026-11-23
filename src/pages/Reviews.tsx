@@ -18,15 +18,15 @@ import {
   AvatarTone
 } from '../data/reviewsData';
 import { useAuth } from '../contexts/AuthContext';
-import { db } from '../lib/firebase';
 import {
+  db,
   collection,
   addDoc,
   onSnapshot,
   query,
   where,
   getDocs
-} from 'firebase/firestore';
+} from '../lib/portalDb';
 
 const getAvatarToneClasses = (tone: AvatarTone): string => {
   switch (tone) {

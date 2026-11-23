@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  auth,
   db,
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-  hashAuthLookupKey,
-  normalizePhoneDigits,
+  collection,
+  onSnapshot,
+  doc,
+  updateDoc,
+  deleteDoc,
+  setDoc,
+  getDoc,
   OperationType
-} from '../lib/firebase';
-import { collection, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDoc } from 'firebase/firestore';
+} from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { WORK_MODULES, getModuleTitle } from '../lib/modules';
@@ -93,11 +94,11 @@ export const AdminDashboard = () => {
   const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'pending' | 'blocked'>('all');
   
   // Data states
-  const [firestoreUsers, setFirestoreUsers] = useState<any[]>([]);
+  const [storeUsers, setStoreUsers] = useState<any[]>([]);
   const [directUsers, setDirectUsers] = useState<any[]>([]);
   const users = useMemo(() => {
     const map = new Map<string, any>();
-    firestoreUsers.forEach((u) => {
+    storeUsers.forEach((u) => {
       if (u?.id || u?.uid) map.set(u.id || u.uid, u);
     });
     directUsers.forEach((u) => {
@@ -108,7 +109,7 @@ export const AdminDashboard = () => {
       const tb = new Date(b.createdAt || 0).getTime();
       return tb - ta;
     });
-  }, [firestoreUsers, directUsers]);
+  }, [storeUsers, directUsers]);
 
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [moderatorApplications, setModeratorApplications] = useState<any[]>([]);
@@ -184,28 +185,11 @@ export const AdminDashboard = () => {
       return;
     }
 
-    // Ensure current Firebase session has admin identity for Firestore rules
-    const ensureAdminAuth = async () => {
-      const curEmail = auth.currentUser?.email?.toLowerCase();
-      if (
-        curEmail !== '01919012426@portal.unityearning.internal' &&
-        curEmail !== 'admin@portal.unityearning.internal' &&
-        curEmail !== 'learninghubbd2126509574@gmail.com'
-      ) {
-        try {
-          await signInWithEmailAndPassword(auth, '01919012426@portal.unityearning.internal', '212650');
-        } catch (e) {
-          console.warn('Silent admin auth check notice:', e);
-        }
-      }
-    };
-    ensureAdminAuth();
-
     const onListenerError = (path: string) => (error: unknown) => {
-      console.error(`Firestore Admin Listener (${OperationType.LIST} ${path}):`, error);
+      console.error(`Portal Admin Listener (${OperationType.LIST} ${path}):`, error);
     };
 
-    // Load zero-limit direct registered users from backend and keep refreshed
+    // Load registered users from local/server store and keep refreshed
     const syncDirectUsers = async () => {
       const list = await fetchAllDirectAdminUsers();
       setDirectUsers(list);
@@ -236,13 +220,13 @@ export const AdminDashboard = () => {
       collection(db, 'users'),
       (snap) => {
         const fetchedUsers = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+          .map((d: any) => ({ id: d.id, ...d.data() }))
           .sort((a: any, b: any) => {
             const ta = new Date(a.createdAt || 0).getTime();
             const tb = new Date(b.createdAt || 0).getTime();
             return tb - ta;
           });
-        setFirestoreUsers(fetchedUsers);
+        setStoreUsers(fetchedUsers);
 
         setSelectedJobsMap((prev) => {
           const next = { ...prev };
@@ -572,41 +556,12 @@ export const AdminDashboard = () => {
     showNotification('User password updated and saved successfully!');
   };
 
-  const handleSendPasswordResetEmail = async (userEmail?: string) => {
-    if (!userEmail || !userEmail.includes('@')) {
-      alert('No valid email address found for this account.');
-      return;
-    }
-    try {
-      await sendPasswordResetEmail(auth, userEmail.trim().toLowerCase());
-      showNotification(`Password reset email sent to: ${userEmail}`);
-    } catch (err: any) {
-      alert('Password reset email error: ' + err.message);
-    }
-  };
-
   const deleteUser = async (id: string) => {
     if (deleteConfirmId === id) {
-      const target = users.find((u) => u.id === id);
       await adminDeleteDirectUser(id);
       setDirectUsers((prev) => prev.filter((u) => u.id !== id && u.uid !== id));
-      setFirestoreUsers((prev) => prev.filter((u) => u.id !== id && u.uid !== id));
+      setStoreUsers((prev) => prev.filter((u) => u.id !== id && u.uid !== id));
       deleteDoc(doc(db, 'users', id)).catch(() => {});
-      if (target?.studentIdCode && /^\d{7}$/.test(String(target.studentIdCode))) {
-        deleteDoc(doc(db, 'memberDirectory', String(target.studentIdCode))).catch(() => {});
-      }
-      if (target?.whatsappNumber) {
-        try {
-          const phoneHash = await hashAuthLookupKey(normalizePhoneDigits(target.whatsappNumber) || target.whatsappNumber);
-          deleteDoc(doc(db, 'authLookups', phoneHash)).catch(() => {});
-        } catch {}
-      }
-      if (target?.studentIdCode) {
-        try {
-          const idHash = await hashAuthLookupKey(String(target.studentIdCode).trim());
-          deleteDoc(doc(db, 'authLookups', idHash)).catch(() => {});
-        } catch {}
-      }
       setDeleteConfirmId(null);
       showNotification('User account deleted permanently.');
     } else {
@@ -615,7 +570,7 @@ export const AdminDashboard = () => {
     }
   };
 
-  // Delete all registered student accounts from live database
+  // Delete all registered student accounts from store
   const handleDeleteAllUsers = async () => {
     setIsDeletingAll(true);
     try {
@@ -623,26 +578,11 @@ export const AdminDashboard = () => {
       await adminDeleteAllDirectUsers();
       setDirectUsers([]);
 
-      for (const u of firestoreUsers) {
+      for (const u of storeUsers) {
         if (!u.id) continue;
         await deleteDoc(doc(db, 'users', u.id)).catch(() => {});
-        if (u.studentIdCode && /^\d{7}$/.test(String(u.studentIdCode))) {
-          await deleteDoc(doc(db, 'memberDirectory', String(u.studentIdCode))).catch(() => {});
-        }
-        if (u.whatsappNumber) {
-          try {
-            const phoneHash = await hashAuthLookupKey(normalizePhoneDigits(u.whatsappNumber) || u.whatsappNumber);
-            await deleteDoc(doc(db, 'authLookups', phoneHash)).catch(() => {});
-          } catch {}
-        }
-        if (u.studentIdCode) {
-          try {
-            const idHash = await hashAuthLookupKey(String(u.studentIdCode).trim());
-            await deleteDoc(doc(db, 'authLookups', idHash)).catch(() => {});
-          } catch {}
-        }
       }
-      setFirestoreUsers([]);
+      setStoreUsers([]);
       setShowDeleteAllModal(false);
       showNotification(`All ${count} user accounts have been deleted. New registrations can now be created.`);
     } catch (err: any) {
@@ -964,9 +904,6 @@ export const AdminDashboard = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-bold text-slate-900 text-sm sm:text-base tracking-tight">Admin Operations Control</h1>
-              <span className="hidden sm:inline-flex text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                Live Firebase Connected
-              </span>
             </div>
             <p className="text-xs text-slate-500">Unity Earning Management & Administration Center</p>
           </div>
@@ -1416,7 +1353,7 @@ export const AdminDashboard = () => {
           </div>
         )}
 
-        {/* 4. UNIFIED LIVE FIREBASE REGISTERED USERS DATABASE */}
+        {/* 4. REGISTERED USERS DIRECTORY */}
         {activeTab === 'users' && (
           <div className="space-y-5">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
@@ -1555,16 +1492,6 @@ export const AdminDashboard = () => {
                               >
                                 <Edit3 size={12} /> Edit
                               </button>
-                              {u.email && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSendPasswordResetEmail(u.email)}
-                                  className="text-[#0A4D8C] hover:text-[#083D70] font-semibold text-[11px] ml-1 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 cursor-pointer"
-                                  title="Send Firebase Auth password reset link to user's email"
-                                >
-                                  Reset Email
-                                </button>
-                              )}
                             </>
                           ) : (
                             <div className="flex items-center gap-1.5 ml-1">

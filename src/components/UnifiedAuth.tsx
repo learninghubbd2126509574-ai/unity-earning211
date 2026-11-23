@@ -2,22 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import {
-  auth,
   db,
+  doc,
   onSnapshot,
   MASTER_ADMIN_EMAIL,
-  hashAuthLookupKey,
-  normalizePhoneDigits,
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signOut
-} from '../lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+  normalizePhoneDigits
+} from '../lib/portalDb';
 import { WORK_MODULES } from '../lib/modules';
 import { cn } from '../lib/utils';
 import {
-  DirectAuthUser,
-  DirectUserRecord,
   loginDirectAccount,
   registerDirectAccount,
 } from '../lib/directAuth';
@@ -37,8 +30,26 @@ import {
   Eye,
   EyeOff,
   Lock,
-  X
+  X,
+  Receipt,
+  Printer,
+  ArrowRight,
+  Copy,
+  Check
 } from 'lucide-react';
+
+interface RegistrationInvoice {
+  invoiceNo: string;
+  fullName: string;
+  phone: string;
+  studentIdCode: string;
+  email: string;
+  teamLeaderName: string;
+  teamTrainerName: string;
+  assignedModules: string[];
+  companyJoinDate: string;
+  registeredAt: string;
+}
 
 async function compressImageIfNeeded(dataUrl: string, maxLength = 700000): Promise<string> {
   if (dataUrl.length <= maxLength || !dataUrl.startsWith('data:image/')) {
@@ -116,25 +127,20 @@ export const UnifiedAuth: React.FC = () => {
 
   const [registerLoading, setRegisterLoading] = useState(false);
   const [registerError, setRegisterError] = useState('');
-  const [submittedSuccess, setSubmittedSuccess] = useState(false);
-  const [registeredCreds, setRegisteredCreds] = useState<{
-    user: DirectAuthUser;
-    profile: DirectUserRecord;
-  } | null>(null);
+  const [registrationInvoice, setRegistrationInvoice] = useState<RegistrationInvoice | null>(null);
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const [logoUrl, setLogoUrl] = useState('');
 
-  // Load custom logo if configured in live Firestore
+  // Load custom logo if configured in local portal store
   useEffect(() => {
     const unsub = onSnapshot(
       doc(db, 'settings', 'support'),
       (snap) => {
         if (snap.exists()) {
-          setLogoUrl(snap.data().logoUrl || '');
+          setLogoUrl(snap.data()?.logoUrl || '');
         }
       },
-      (err) => {
-        console.warn('Support branding listener warning:', err);
-      }
+      () => {}
     );
     return () => unsub();
   }, []);
@@ -177,35 +183,6 @@ export const UnifiedAuth: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const resolveAuthEmailFromIdentifier = async (ident: string): Promise<string> => {
-    const cleanIdent = ident.trim();
-    if (!cleanIdent) return '';
-
-    if (cleanIdent.includes('@')) {
-      return cleanIdent.toLowerCase();
-    }
-
-    if (/^\d{7}$/.test(cleanIdent)) {
-      const hash = await hashAuthLookupKey(cleanIdent);
-      const snap = await getDoc(doc(db, 'authLookups', hash));
-      if (snap.exists() && snap.data()?.email) {
-        return String(snap.data().email).trim().toLowerCase();
-      }
-    }
-
-    const normalizedPhone = normalizePhoneDigits(cleanIdent);
-    if (normalizedPhone.length >= 10) {
-      const hash = await hashAuthLookupKey(normalizedPhone);
-      const snap = await getDoc(doc(db, 'authLookups', hash));
-      if (snap.exists() && snap.data()?.email) {
-        return String(snap.data().email).trim().toLowerCase();
-      }
-      return `${normalizedPhone}@portal.unityearning.internal`;
-    }
-
-    return '';
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginLoading(true);
@@ -228,7 +205,6 @@ export const UnifiedAuth: React.FC = () => {
       cleanIdent.toLowerCase() === 'admin@unityearning.app';
 
     if ((isAdminPhone || isAdminEmail) && cleanPass === '212650') {
-      signInWithEmailAndPassword(auth, '01919012426@portal.unityearning.internal', cleanPass).catch(() => {});
       setAdminLogin(true);
       setIsPinUnlocked(true);
       setLoginLoading(false);
@@ -236,7 +212,7 @@ export const UnifiedAuth: React.FC = () => {
       return;
     }
 
-    // 2. Direct Zero-Limit Portal Login (No Firebase quota required)
+    // 2. Direct Portal Login (Zero Firebase)
     try {
       const directResult = await loginDirectAccount(cleanIdent, cleanPass);
       if (directResult.status === 'ok' && directResult.user && directResult.profile) {
@@ -250,89 +226,21 @@ export const UnifiedAuth: React.FC = () => {
         return;
       }
 
-      // 3. Fallback for older legacy Firebase accounts (only if not found in direct DB)
-      let targetAuthEmail = '';
-      try {
-        targetAuthEmail = await resolveAuthEmailFromIdentifier(cleanIdent);
-      } catch {
-        // Ignore Firestore lookup quota errors and try direct phone alias
-      }
-      if (!targetAuthEmail && cleanPhoneDigits.length >= 10) {
-        targetAuthEmail = `${normalizePhoneDigits(cleanIdent) || cleanPhoneDigits}@portal.unityearning.internal`;
-      }
-
-      if (!targetAuthEmail) {
-        setLoginError(
-          'No registered account found. Please check your phone number, 7-digit ID, or email, or create a new account in the Register tab.'
-        );
-        setLoginLoading(false);
-        return;
-      }
-
-      const userCred = await signInWithEmailAndPassword(auth, targetAuthEmail, cleanPass);
-      const userSnap = await getDoc(doc(db, 'users', userCred.user.uid));
-
-      if (!userSnap.exists()) {
-        await signOut(auth).catch(() => {});
-        setLoginError('Your account was not found or was deleted by the administrator.');
-        setLoginLoading(false);
-        return;
-      }
-
-      const uData = userSnap.data();
-      if (uData.role === 'admin') {
-        setAdminLogin(true);
-        setIsPinUnlocked(true);
-        navigate('/admin');
-        return;
-      }
-
-      if (uData.status === 'blocked') {
-        await signOut(auth).catch(() => {});
-        setLoginError('Your account has been deactivated by the administrator. Please contact support.');
-        return;
-      }
-    } catch (authErr: any) {
-      if (
-        authErr.code === 'auth/wrong-password' ||
-        authErr.code === 'auth/invalid-credential' ||
-        authErr.code === 'auth/invalid-login-credentials'
-      ) {
-        setLoginError(
-          'Incorrect password or credentials. Please verify your credentials or register a new account.'
-        );
-      } else if (authErr.code === 'auth/user-not-found') {
-        setLoginError('No registered account found with these credentials.');
-      } else {
-        setLoginError(authErr.message || 'Login failed. Please check your credentials.');
-      }
+      setLoginError(
+        'No registered account found. Please check your phone number, 7-digit ID, or email, or create a new account in the Register tab.'
+      );
+    } catch (err: any) {
+      setLoginError(err?.message || 'Login failed. Please check your credentials.');
     } finally {
       setLoginLoading(false);
     }
   };
 
-  const handlePasswordReset = async () => {
+  const handlePasswordReset = () => {
     setLoginError('');
-    setLoginInfo('');
-    const cleanIdent = loginIdentifier.trim();
-    if (!cleanIdent) {
-      setLoginError('Please enter your phone number, 7-digit ID, or email to reset password.');
-      return;
-    }
-    setLoginLoading(true);
-    try {
-      const targetEmail = await resolveAuthEmailFromIdentifier(cleanIdent);
-      if (!targetEmail || !targetEmail.includes('@') || targetEmail.endsWith('@portal.unityearning.internal')) {
-        setLoginError('No personal email address associated with this account. Please contact your administrator or team leader.');
-        return;
-      }
-      await sendPasswordResetEmail(auth, targetEmail);
-      setLoginInfo(`Password reset link has been sent to ${targetEmail}.`);
-    } catch (err: any) {
-      setLoginError(err.message || 'Password reset failed.');
-    } finally {
-      setLoginLoading(false);
-    }
+    setLoginInfo(
+      'Please contact your Team Leader or Official Portal Support to reset or recover your account password.'
+    );
   };
 
   const validateRegisterInputs = (): boolean => {
@@ -413,8 +321,19 @@ export const UnifiedAuth: React.FC = () => {
         certificateUrl: hasCertificate ? certificateDataUrl : '',
       });
 
-      setRegisteredCreds(result);
-      setSubmittedSuccess(true);
+      const invoiceNo = `UE-${cleanId}-${Date.now().toString().slice(-4)}`;
+      setRegistrationInvoice({
+        invoiceNo,
+        fullName: result.profile.fullName,
+        phone: result.profile.whatsappNumber,
+        studentIdCode: result.profile.studentIdCode,
+        email: result.profile.email,
+        teamLeaderName: result.profile.teamLeaderName || teamLeaderName.trim(),
+        teamTrainerName: result.profile.teamTrainerName || teamTrainerName.trim(),
+        assignedModules: result.profile.assignedJobs || selectedModules,
+        companyJoinDate: result.profile.companyJoinDate || companyJoinDate || nowIso.split('T')[0],
+        registeredAt: new Date().toLocaleString(),
+      });
     } catch (err: any) {
       setRegisterError(err?.message || 'Registration failed. Please check inputs.');
     } finally {
@@ -422,78 +341,34 @@ export const UnifiedAuth: React.FC = () => {
     }
   };
 
-  if (submittedSuccess) {
-    return (
-      <div className="p-4 sm:p-6 min-h-screen bg-[#F4F5F7] flex items-center justify-center font-sans text-[#1E2329]">
-        <div className="w-full max-w-md bg-white rounded-xl p-6 sm:p-8 border border-slate-200/90 shadow-xs text-center space-y-5">
-          <div className="w-12 h-12 bg-[#EEF5FC] border border-[#D4E4F7] text-[#0A4D8C] rounded-full flex items-center justify-center mx-auto">
-            <CheckCircle2 size={24} strokeWidth={1.75} />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="text-xl font-semibold text-slate-900">Registration Successful</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Your registration record has been sent to the Admin portal. You can now log in directly without any limit.
-            </p>
-          </div>
-
-          <div className="p-4 bg-[#F8FAFC] rounded-xl border border-slate-200 text-left text-xs space-y-2 text-slate-600">
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Applicant</span>
-              <span className="font-semibold text-slate-900">{fullName}</span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Phone</span>
-              <span className="font-mono font-medium text-slate-900 tabular-nums">{phone}</span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Student ID</span>
-              <span className="font-mono font-semibold text-[#0A4D8C] tabular-nums">{studentId}</span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500 shrink-0">Assigned Tasks ({selectedModules.length})</span>
-              <span className="font-semibold text-[#0A4D8C] text-right">
-                {selectedModules.map((mId) => WORK_MODULES.find((m) => m.id === mId)?.title).filter(Boolean).join(', ')}
-              </span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Status</span>
-              <span className="font-semibold text-[#0D7A5F]">Active</span>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            {registeredCreds && (
-              <button
-                onClick={() => {
-                  loginDirectUser(registeredCreds.user, registeredCreds.profile);
-                }}
-                className="w-full bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-3 rounded-lg transition text-sm cursor-pointer shadow-xs"
-              >
-                Enter Account Directly (Login Now)
-              </button>
-            )}
-            <button
-              onClick={() => {
-                setSubmittedSuccess(false);
-                setLoginIdentifier(phone || studentId || email);
-                setActiveTab('login');
-              }}
-              className="w-full bg-[#F4F5F7] hover:bg-slate-200/80 text-slate-800 border border-slate-200 font-semibold py-2.5 rounded-lg transition text-xs cursor-pointer"
-            >
-              Go to Sign In Form
-            </button>
-          </div>
-        </div>
-      </div>
+  const handleProceedToLoginFromInvoice = () => {
+    if (!registrationInvoice) return;
+    const registeredPhone = registrationInvoice.phone;
+    setRegistrationInvoice(null);
+    setActiveTab('login');
+    setLoginIdentifier(registeredPhone);
+    setLoginPassword('');
+    setLoginError('');
+    setLoginInfo(
+      `রেজিস্ট্রেশন সম্পন্ন হয়েছে! এখন আপনার রেজিস্টার্ড নাম্বার (${registeredPhone}) এবং পাসওয়ার্ড দিয়ে লগইন করুন।`
     );
-  }
+  };
+
+  const handleCopyRegisteredPhone = async () => {
+    if (!registrationInvoice?.phone) return;
+    try {
+      await navigator.clipboard.writeText(registrationInvoice.phone);
+      setCopiedPhone(true);
+      setTimeout(() => setCopiedPhone(false), 2000);
+    } catch {}
+  };
 
   return (
     <div className="p-3 sm:p-6 py-8 min-h-screen bg-[#F4F5F7] flex items-center justify-center font-sans text-[#1E2329]">
       <div
         className={cn(
           'w-full bg-white rounded-xl p-5 sm:p-8 border border-slate-200/90 shadow-xs transition-all duration-200',
-          activeTab === 'register' ? 'max-w-3xl' : 'max-w-md'
+          registrationInvoice ? 'max-w-xl' : activeTab === 'register' ? 'max-w-3xl' : 'max-w-md'
         )}
       >
         {/* Portal Branding */}
@@ -531,38 +406,179 @@ export const UnifiedAuth: React.FC = () => {
           </div>
         )}
 
-        {/* Tab Switcher */}
-        <div className="grid grid-cols-2 bg-[#F4F5F7] p-1 rounded-lg mb-6 border border-slate-200">
-          <button
-            type="button"
-            onClick={() => setActiveTab('login')}
-            className={cn(
-              'py-2 rounded-md text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap',
-              activeTab === 'login'
-                ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/70'
-                : 'text-slate-500 hover:text-slate-800'
-            )}
-          >
-            <LogIn size={15} strokeWidth={1.75} />
-            <span>Sign In</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('register')}
-            className={cn(
-              'py-2 rounded-md text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap',
-              activeTab === 'register'
-                ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/70'
-                : 'text-slate-500 hover:text-slate-800'
-            )}
-          >
-            <UserCheck size={15} strokeWidth={1.75} />
-            <span>Register</span>
-          </button>
-        </div>
+        {/* REGISTRATION COMPLETE INVOICE */}
+        {registrationInvoice ? (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-[#0D7A5F] text-white flex items-center justify-center shrink-0 mt-0.5">
+                <CheckCircle2 size={18} strokeWidth={2} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                    Registration Completed
+                  </h2>
+                  <span className="text-[11px] font-mono font-semibold text-[#0D7A5F] bg-white border border-emerald-200 px-2 py-0.5 rounded">
+                    VERIFIED RECEIPT
+                  </span>
+                </div>
+                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                  আপনার রেজিস্ট্রেশন সফলভাবে সম্পন্ন হয়েছে। পোর্টালে প্রবেশ করতে নিচের ইনভয়েস তথ্য সংরক্ষণ করুন এবং আপনার রেজিস্টার্ড মোবাইল নাম্বার ও পাসওয়ার্ড দিয়ে লগইন করুন।
+                </p>
+              </div>
+            </div>
 
-        {/* SIGN IN FORM */}
-        {activeTab === 'login' && (
+            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <div className="bg-[#0A4D8C] text-white px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Receipt size={16} strokeWidth={1.85} />
+                  <span className="text-xs sm:text-sm font-semibold tracking-tight">
+                    Registration Invoice
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums text-blue-100">
+                  #{registrationInvoice.invoiceNo}
+                </span>
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Member Name</div>
+                    <div className="font-semibold text-slate-900 mt-0.5">
+                      {registrationInvoice.fullName}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Student ID Code</div>
+                    <div className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
+                      {registrationInvoice.studentIdCode}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Login Phone / WhatsApp</div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="font-mono font-semibold text-[#0A4D8C] tabular-nums">
+                        {registrationInvoice.phone}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyRegisteredPhone}
+                        className="text-slate-500 hover:text-slate-900 p-1 rounded border border-slate-200 bg-slate-50 cursor-pointer"
+                        title="Copy Phone Number"
+                      >
+                        {copiedPhone ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Email Address</div>
+                    <div className="font-medium text-slate-800 truncate mt-0.5">
+                      {registrationInvoice.email}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Team Leader</div>
+                    <div className="font-medium text-slate-800 mt-0.5">
+                      {registrationInvoice.teamLeaderName}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Team Trainer</div>
+                    <div className="font-medium text-slate-800 mt-0.5">
+                      {registrationInvoice.teamTrainerName}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pb-3 border-b border-slate-100">
+                  <div className="text-[11px] text-slate-500 mb-1.5">Selected Work Modules</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {registrationInvoice.assignedModules.map((modId) => {
+                      const modTitle = WORK_MODULES.find((m) => m.id === modId)?.title || modId;
+                      return (
+                        <span
+                          key={modId}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EEF5FC] text-[#0A4D8C] border border-[#D4E4F7] text-[11px] font-medium"
+                        >
+                          <CheckCircle2 size={12} />
+                          {modTitle}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+                  <div>
+                    <span className="text-slate-500">Registration Date: </span>
+                    <span className="font-mono text-slate-700">{registrationInvoice.registeredAt}</span>
+                  </div>
+                  <div className="sm:text-right">
+                    <span className="text-slate-500">Account Status: </span>
+                    <span className="font-semibold text-[#0D7A5F]">Active (Ready for Login)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-[#FEF7E0] border border-[#F3DFA2] rounded-lg p-3 text-[11.5px] text-slate-800 leading-relaxed">
+              <strong>লগইন নির্দেশনা:</strong> এখন নিচের <strong>&ldquo;লগইন পেজে যান&rdquo;</strong> বাটনে ক্লিক করে আপনার রেজিস্টার্ড নাম্বার (<strong>{registrationInvoice.phone}</strong>) এবং আপনার দেওয়া পাসওয়ার্ড দিয়ে লগইন করুন।
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="sm:w-44 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-2.5 px-4 rounded-lg border border-slate-200 transition text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Printer size={14} />
+                <span>Print Invoice</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedToLoginFromInvoice}
+                className="flex-1 bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-2.5 px-4 rounded-lg transition text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+              >
+                <span>লগইন পেজে যান (Sign In Now)</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Tab Switcher */}
+            <div className="grid grid-cols-2 bg-[#F4F5F7] p-1 rounded-lg mb-6 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setActiveTab('login')}
+                className={cn(
+                  'py-2 rounded-md text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap',
+                  activeTab === 'login'
+                    ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/70'
+                    : 'text-slate-500 hover:text-slate-800'
+                )}
+              >
+                <LogIn size={15} strokeWidth={1.75} />
+                <span>Sign In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('register')}
+                className={cn(
+                  'py-2 rounded-md text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap',
+                  activeTab === 'register'
+                    ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/70'
+                    : 'text-slate-500 hover:text-slate-800'
+                )}
+              >
+                <UserCheck size={15} strokeWidth={1.75} />
+                <span>Register</span>
+              </button>
+            </div>
+
+            {/* SIGN IN FORM */}
+            {activeTab === 'login' && (
           <form onSubmit={handleLogin} className="space-y-4">
             {loginError && (
               <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-xs font-medium flex items-start gap-2">
@@ -1044,10 +1060,12 @@ export const UnifiedAuth: React.FC = () => {
               {registerLoading ? 'Submitting Application...' : 'Complete & Register Account'}
             </button>
 
-            <p className="md:col-span-2 text-[11px] text-slate-400 text-center">
-              Registration details (Name, Phone, Password &amp; Selected Work Tasks) sync directly to live Firebase for Admin review.
+            <p className="md:col-span-2 text-[11px] text-slate-500 text-center">
+              রেজিস্ট্রেশন সম্পন্ন হলে আপনার ইনভয়েস প্রদর্শিত হবে। এরপর রেজিস্টার্ড নাম্বার ও পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।
             </p>
           </form>
+        )}
+          </>
         )}
       </div>
     </div>

@@ -6,8 +6,7 @@ import {
   Wallet,
   ArrowRightLeft
 } from 'lucide-react';
-import { db } from '../lib/firebase';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db, collection, onSnapshot, query, where } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 interface PaymentRecord {

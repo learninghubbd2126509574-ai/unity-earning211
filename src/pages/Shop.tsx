@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useLocation } from 'react-router-dom';
-import { db } from '../lib/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { db, collection, addDoc } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 import { AFFILIATE_PRODUCTS, ShopProduct } from '../data/shopProducts';
 import {

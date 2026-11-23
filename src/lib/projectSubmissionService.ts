@@ -1,15 +1,15 @@
-import { db } from './firebase';
-import { 
-  collection, 
-  doc, 
-  setDoc, 
-  getDoc, 
-  updateDoc, 
-  onSnapshot, 
-  query, 
+import {
+  db,
+  collection,
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  onSnapshot,
+  query,
   where,
   addDoc
-} from 'firebase/firestore';
+} from './portalDb';
 
 export interface ProjectSubmissionDoc {
   id?: string;

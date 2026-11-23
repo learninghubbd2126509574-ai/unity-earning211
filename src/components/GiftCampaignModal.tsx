@@ -13,8 +13,7 @@ import {
   Check
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { db } from '../lib/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { db, collection, addDoc } from '../lib/portalDb';
 
 interface GiftCampaignModalProps {
   isOpen: boolean;

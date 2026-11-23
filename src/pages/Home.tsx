@@ -28,7 +28,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { WORK_MODULES } from '../lib/modules';
 import { cn } from '../lib/utils';
-import { db, doc, onSnapshot } from '../lib/firebase';
+import { db, doc, onSnapshot } from '../lib/portalDb';
 
 function getYouTubeEmbedUrl(rawUrl?: string): string | null {
   if (!rawUrl) return null;

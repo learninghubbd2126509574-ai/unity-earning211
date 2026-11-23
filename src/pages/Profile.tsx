@@ -17,8 +17,8 @@ import {
   Clock
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { db } from '../lib/firebase';
 import {
+  db,
   doc,
   updateDoc,
   setDoc,
@@ -29,7 +29,7 @@ import {
   where,
   increment,
   onSnapshot
-} from 'firebase/firestore';
+} from '../lib/portalDb';
 import { getModuleTitle } from '../lib/modules';
 import { updateDirectUserProfile } from '../lib/directAuth';
 

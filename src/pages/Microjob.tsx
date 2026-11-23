@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '../lib/firebase';
-import { collection, onSnapshot, addDoc, doc, updateDoc, increment, query, where } from 'firebase/firestore';
+import { db, collection, onSnapshot, addDoc, doc, updateDoc, increment, query, where } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 import { Zap, ThumbsUp, Youtube, Facebook, ArrowUpRight, AlertCircle, Info } from 'lucide-react';
 import { ModuleGuard } from '../components/ModuleGuard';

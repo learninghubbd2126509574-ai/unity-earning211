@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
 import { Globe, Timer, CheckCircle2, Award } from 'lucide-react';
-import { db } from '../lib/firebase';
-import { doc, updateDoc, increment } from 'firebase/firestore';
+import { db, doc, updateDoc, increment } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 const PARTNER_SITES = [

@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import {
-  auth,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword
-} from '../lib/firebase';
 import { ShieldCheck, KeyRound, ArrowLeft, Phone, Eye, EyeOff } from 'lucide-react';
 
 export const AdminLogin = () => {
@@ -17,7 +12,7 @@ export const AdminLogin = () => {
   const { setAdminLogin, setIsPinUnlocked } = useAuth();
   const navigate = useNavigate();
 
-  const handleAdminAuth = async (e: React.FormEvent) => {
+  const handleAdminAuth = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     const cleanPhone = adminPhone.trim().replace(/\D/g, '');
@@ -35,36 +30,10 @@ export const AdminLogin = () => {
     }
 
     setLoading(true);
-    try {
-      const adminAuthEmail = '01919012426@portal.unityearning.internal';
-      try {
-        await signInWithEmailAndPassword(auth, adminAuthEmail, cleanPass);
-      } catch (err: any) {
-        if (
-          err.code === 'auth/user-not-found' ||
-          err.code === 'auth/invalid-credential' ||
-          err.code === 'auth/invalid-login-credentials'
-        ) {
-          try {
-            await createUserWithEmailAndPassword(auth, adminAuthEmail, cleanPass);
-          } catch (createErr) {
-            console.warn('Admin user create fallback notice:', createErr);
-          }
-        }
-      }
-
-      setAdminLogin(true);
-      setIsPinUnlocked(true);
-      navigate('/admin');
-    } catch (err: any) {
-      console.error('Admin Auth Error:', err);
-      // Still allow login to dashboard since credentials matched master admin
-      setAdminLogin(true);
-      setIsPinUnlocked(true);
-      navigate('/admin');
-    } finally {
-      setLoading(false);
-    }
+    setAdminLogin(true);
+    setIsPinUnlocked(true);
+    setLoading(false);
+    navigate('/admin');
   };
 
   return (
@@ -151,7 +120,7 @@ export const AdminLogin = () => {
 
         <div className="mt-6 pt-4 border-t border-slate-100 text-center">
           <p className="text-[11px] text-slate-400">
-            Authorized phone &amp; password credentials only • Zero Gmail authentication required
+            Authorized phone &amp; password credentials only • Zero external authentication required
           </p>
         </div>
       </div>
