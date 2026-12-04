@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
 import { Package, Truck } from 'lucide-react';
-import { db, doc, updateDoc, increment } from '../lib/portalDb';
+import { db, doc, updateDoc, collection, addDoc } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 const DROPSHIP_PRODUCTS = [
@@ -59,8 +59,15 @@ const DropshippingApp: React.FC = () => {
 
     try {
       const commissionCredit = 2.00;
-      await updateDoc(doc(db, 'users', user.uid), {
-        balance: increment(commissionCredit)
+      await addDoc(collection(db, 'submissions'), {
+        userId: user.uid,
+        userName: user.displayName || 'Dropshipper',
+        module: 'dropshipping',
+        title: `Dropship Order: ${product.name}`,
+        rewardAmount: `BDT ${commissionCredit.toFixed(2)}`,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+        details: `Retail wholesale fulfillment processed for ${product.name}. Awaiting Admin audit.`
       });
 
       setTotalProfitEarned(prev => prev + commissionCredit);

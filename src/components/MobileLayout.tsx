@@ -27,7 +27,8 @@ import {
   Gift,
   Bell,
   Wallet,
-  Star
+  Star,
+  Lock
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import React, { useEffect, useState } from 'react';
@@ -562,77 +563,10 @@ export const MobileLayout = () => {
                 </div>
               )}
 
-              <form onSubmit={async (e) => {
+              <form onSubmit={(e) => {
                 e.preventDefault();
-                setTransferError('');
                 setTransferSuccess('');
-
-                const cleanId = recipientStudentId.trim();
-                const amountNum = parseFloat(transferAmount);
-
-                if (!/^\d{7}$/.test(cleanId)) {
-                  setTransferError('Recipient Code must be exactly 7 digits.');
-                  return;
-                }
-                if (cleanId === profile?.studentIdCode) {
-                  setTransferError('Cannot transfer balance to your own account ID.');
-                  return;
-                }
-                if (isNaN(amountNum) || amountNum <= 0) {
-                  setTransferError('Please enter a valid amount.');
-                  return;
-                }
-                if (amountNum > (profile?.balance || 0)) {
-                  setTransferError(`Insufficient balance. Maximum: BDT ${(profile?.balance || 0).toFixed(2)}`);
-                  return;
-                }
-                if (transferPassword.trim() !== profile?.passwordText) {
-                  setTransferError('Incorrect password. Enter your correct login password.');
-                  return;
-                }
-
-                setTransferLoading(true);
-                try {
-                  if (!user?.uid) {
-                    setTransferError('Please sign in again to complete balance transfer.');
-                    setTransferLoading(false);
-                    return;
-                  }
-
-                  const dirSnap = await getDoc(doc(db, 'memberDirectory', cleanId));
-                  if (!dirSnap.exists() || !dirSnap.data()?.uid) {
-                    setTransferError('Recipient Student Account ID not found.');
-                    setTransferLoading(false);
-                    return;
-                  }
-
-                  const recipientData = dirSnap.data();
-                  const recipientUid = String(recipientData.uid);
-                  const recipientName = recipientData.fullName || 'Verified Member';
-
-                  await updateDoc(doc(db, 'users', user.uid), { balance: increment(-amountNum) });
-                  await updateDoc(doc(db, 'users', recipientUid), { balance: increment(amountNum) });
-
-                  await addDoc(collection(db, 'transfers'), {
-                    senderId: user.uid,
-                    senderName: profile?.fullName || 'Member',
-                    senderStudentId: profile?.studentIdCode,
-                    recipientStudentId: cleanId,
-                    recipientName: recipientName,
-                    amount: amountNum,
-                    createdAt: new Date().toISOString(),
-                    status: 'completed'
-                  });
-
-                  setTransferSuccess(`Successfully transferred ৳${amountNum.toFixed(2)} to ID: ${cleanId} (${recipientName}).`);
-                  setTransferAmount('');
-                  setRecipientStudentId('');
-                  setTransferPassword('');
-                } catch (err: any) {
-                  setTransferError(err.message || 'Transfer failed.');
-                } finally {
-                  setTransferLoading(false);
-                }
+                setTransferError('নিরাপত্তাজনিত কারণে সরাসরি ব্যালেন্স ট্রান্সফার বন্ধ রাখা হয়েছে। ব্যালেন্স সংক্রান্ত সকল লেনদেন শুধুমাত্র অ্যাডমিন অনুমোদন সাপেক্ষে পরিচালিত হয়।');
               }} className="space-y-3.5">
                 <div>
                   <div className="flex justify-between items-center mb-1">
@@ -715,11 +649,11 @@ export const MobileLayout = () => {
 
                 <button
                   type="submit"
-                  disabled={transferLoading || !profile?.balance || profile.balance <= 0}
-                  className="w-full bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-3 rounded-lg transition text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  disabled={true}
+                  className="w-full bg-slate-200 text-slate-500 font-semibold py-3 rounded-lg transition text-xs flex items-center justify-center gap-1.5 cursor-not-allowed"
                 >
-                  <Send size={13} />
-                  <span>{transferLoading ? 'Processing Transfer...' : 'Confirm & Send Balance'}</span>
+                  <Lock size={13} />
+                  <span>সরাসরি ট্রান্সফার বন্ধ (Admin Approval Required)</span>
                 </button>
               </form>
             </div>

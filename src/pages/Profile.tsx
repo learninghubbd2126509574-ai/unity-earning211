@@ -223,75 +223,8 @@ export const Profile = () => {
 
   const handleBalanceTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
-    setTransferError('');
     setTransferSuccess('');
-
-    const cleanRecipientId = recipientStudentId.trim();
-    const amountNum = parseFloat(transferAmount);
-
-    if (!/^\d{7}$/.test(cleanRecipientId)) {
-      setTransferError('Recipient Code must be exactly 7 numeric digits.');
-      return;
-    }
-
-    if (cleanRecipientId === profile.studentIdCode) {
-      setTransferError('Cannot transfer balance to your own Account ID.');
-      return;
-    }
-
-    if (isNaN(amountNum) || amountNum <= 0) {
-      setTransferError('Please enter a valid transfer amount.');
-      return;
-    }
-
-    const currentBalance = profile.balance || 0;
-    if (amountNum > currentBalance) {
-      setTransferError(`Insufficient balance. Maximum transferable: BDT ${currentBalance.toFixed(2)}`);
-      return;
-    }
-
-    setTransferLoading(true);
-
-    try {
-      const dirSnap = await getDoc(doc(db, 'memberDirectory', cleanRecipientId));
-      if (!dirSnap.exists() || !dirSnap.data()?.uid) {
-        setTransferError('Recipient 7-Digit Account ID not found.');
-        setTransferLoading(false);
-        return;
-      }
-
-      const dirData = dirSnap.data();
-      const recipientUid = String(dirData.uid);
-      const recipientName = dirData.fullName || 'Verified Member';
-
-      await updateDoc(doc(db, 'users', user.uid), {
-        balance: increment(-amountNum)
-      });
-
-      await updateDoc(doc(db, 'users', recipientUid), {
-        balance: increment(amountNum)
-      });
-
-      await addDoc(collection(db, 'transfers'), {
-        senderId: user.uid,
-        senderName: profile.fullName || 'Member',
-        senderStudentId: profile.studentIdCode,
-        recipientStudentId: cleanRecipientId,
-        recipientName,
-        amount: amountNum,
-        createdAt: new Date().toISOString(),
-        status: 'completed'
-      });
-
-      setTransferSuccess(`Successfully transferred BDT ${amountNum.toFixed(2)} to ID: ${cleanRecipientId}.`);
-      setTransferAmount('');
-      setRecipientStudentId('');
-    } catch (err: any) {
-      console.error(err);
-      setTransferError(err.message || 'Transfer failed. Please try again.');
-    } finally {
-      setTransferLoading(false);
-    }
+    setTransferError('নিরাপত্তাজনিত কারণে সরাসরি ব্যালেন্স ট্রান্সফার বন্ধ রাখা হয়েছে। ব্যালেন্স সংক্রান্ত সকল অনুমোদন শুধুমাত্র অ্যাডমিন ড্যাশবোর্ড থেকে পরিচালিত হয়।');
   };
 
   return (
@@ -437,10 +370,10 @@ export const Profile = () => {
         </div>
 
         {/* Important Notice */}
-        <div className="p-3 bg-[#FEF7E0] border border-[#F3DFA2] rounded-lg text-xs flex items-start gap-2.5">
-          <AlertCircle size={15} className="shrink-0 text-[#C88400] mt-0.5" />
-          <p className="text-[11.5px] text-slate-700 leading-relaxed">
-            Verify the recipient's 7-digit Account ID before confirming. Completed balance transfers cannot be reversed.
+        <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs flex items-start gap-2.5">
+          <AlertCircle size={15} className="shrink-0 text-rose-600 mt-0.5" />
+          <p className="text-[11.5px] text-rose-800 leading-relaxed font-medium">
+            নিরাপত্তাজনিত কারণে সরাসরি মেম্বার-টু-মেম্বার ব্যালেন্স ট্রান্সফার বন্ধ রাখা হয়েছে। ব্যালেন্স সংক্রান্ত সকল লেনদেন শুধুমাত্র অফিসিয়াল অ্যাডমিন অনুমোদন সাপেক্ষে পরিচালিত হয়।
           </p>
         </div>
 
@@ -537,11 +470,11 @@ export const Profile = () => {
 
           <button
             type="submit"
-            disabled={transferLoading || !profile.balance || profile.balance <= 0}
-            className="w-full bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 text-xs disabled:opacity-50 cursor-pointer"
+            disabled={true}
+            className="w-full bg-slate-200 text-slate-500 font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 text-xs cursor-not-allowed"
           >
-            <Send size={13} />
-            <span>{transferLoading ? 'Processing Transfer...' : 'Confirm & Transfer Balance'}</span>
+            <Lock size={13} />
+            <span>সরাসরি ট্রান্সফার বন্ধ (Admin Approval Required)</span>
           </button>
         </form>
       </div>

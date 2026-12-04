@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
 import { Eye, CheckCircle2, ExternalLink, Timer, Trophy, ShieldCheck } from 'lucide-react';
-import { db, doc, updateDoc, increment } from '../lib/portalDb';
+import { db, collection, addDoc } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 const SPONSORED_ADS = [
@@ -97,8 +97,15 @@ const AdViewingApp: React.FC = () => {
     setIsProcessing(true);
 
     try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        balance: increment(activeAd.reward)
+      await addDoc(collection(db, 'submissions'), {
+        userId: user.uid,
+        userName: user.displayName || 'Member',
+        module: 'ads',
+        title: `Sponsored Ad: ${activeAd.sponsor}`,
+        rewardAmount: `BDT ${activeAd.reward.toFixed(2)}`,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+        details: `Viewed ad for ${activeAd.duration}s. Awaiting Admin audit.`
       });
       setCompletedCount(prev => prev + 1);
       setTotalEarned(prev => prev + activeAd.reward);

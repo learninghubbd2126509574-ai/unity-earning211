@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
 import { Globe, Timer, CheckCircle2, Award } from 'lucide-react';
-import { db, doc, updateDoc, increment } from '../lib/portalDb';
+import { db, collection, addDoc } from '../lib/portalDb';
 import { useAuth } from '../contexts/AuthContext';
 
 const PARTNER_SITES = [
@@ -72,8 +72,15 @@ const WebsiteVisitApp: React.FC = () => {
   const handleClaimReward = async () => {
     if (!user) return;
     try {
-      await updateDoc(doc(db, 'users', user.uid), {
-        balance: increment(activeSite.reward)
+      await addDoc(collection(db, 'submissions'), {
+        userId: user.uid,
+        userName: user.displayName || 'Visitor',
+        module: 'website',
+        title: `Site Visit: ${activeSite.name}`,
+        rewardAmount: `BDT ${activeSite.reward.toFixed(2)}`,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+        details: `Visited partner site ${activeSite.url}. Awaiting Admin audit.`
       });
       setTotalClaimed(prev => prev + activeSite.reward);
       setVisitedCount(prev => prev + 1);

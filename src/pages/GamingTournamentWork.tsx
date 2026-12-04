@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ModuleGuard } from '../components/ModuleGuard';
-import { Gamepad2, Trophy, Timer, Award, CheckCircle2 } from 'lucide-react';
-import { db, doc, updateDoc, increment } from '../lib/portalDb';
-import { useAuth } from '../contexts/AuthContext';
+import { Gamepad2, Trophy, Timer, CheckCircle2, ArrowRight, RotateCcw, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 const QUESTIONS = [
   {
@@ -31,14 +30,13 @@ export const GamingTournamentWork: React.FC = () => {
 };
 
 const GamingTournamentApp: React.FC = () => {
-  const { user } = useAuth();
+  const navigate = useNavigate();
   const [gameState, setGameState] = useState<'lobby' | 'playing' | 'result'>('lobby');
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(10);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswerChecked, setIsAnswerChecked] = useState(false);
-  const [rewardClaimed, setRewardClaimed] = useState(false);
 
   useEffect(() => {
     let timer: NodeJS.Timeout | null = null;
@@ -59,7 +57,6 @@ const GamingTournamentApp: React.FC = () => {
     setTimeLeft(10);
     setSelectedOption(null);
     setIsAnswerChecked(false);
-    setRewardClaimed(false);
   };
 
   const handleOptionSelect = (index: number) => {
@@ -84,30 +81,18 @@ const GamingTournamentApp: React.FC = () => {
     }, 1500);
   };
 
-  const handleClaimPrize = async () => {
-    if (!user || rewardClaimed) return;
-    try {
-      const prizeAmount = score >= 2 ? 1.50 : 0.50;
-      await updateDoc(doc(db, 'users', user.uid), {
-        balance: increment(prizeAmount)
-      });
-      setRewardClaimed(true);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   return (
     <div className="min-h-full bg-[#F4F5F7] p-4 pb-24">
       <div className="max-w-2xl mx-auto space-y-4">
         {/* Header Banner */}
         <div className="bg-[#0A4D8C] rounded-xl p-5 text-white border border-[#083D70]">
-          <div className="text-[11px] font-medium text-white/80 mb-1">
-            Competitive Assessment Arena
+          <div className="text-[11px] font-medium text-white/80 mb-1 flex items-center gap-1.5">
+            <ShieldCheck size={14} />
+            <span>Knowledge Assessment Arena</span>
           </div>
           <h1 className="text-lg font-semibold tracking-tight">Gaming Tournament</h1>
           <p className="text-xs text-white/80 mt-1 leading-relaxed">
-            Test your speed and digital knowledge in timed speed rounds to claim instant tournament rewards.
+            Test your digital knowledge and answer speed in timed rounds. (শুধুমাত্র দক্ষতা ও জ্ঞান যাচাইয়ের জন্য)
           </p>
         </div>
 
@@ -116,14 +101,19 @@ const GamingTournamentApp: React.FC = () => {
             <div className="w-14 h-14 bg-[#EEF5FC] text-[#0A4D8C] rounded-xl flex items-center justify-center mx-auto border border-[#D4E4F7]">
               <Gamepad2 size={28} />
             </div>
-            <h3 className="text-base font-semibold text-[#111827]">Knowledge Speed Challenge</h3>
+            <h3 className="text-base font-semibold text-[#111827]">Speed & Knowledge Challenge</h3>
             <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-              Answer 3 quick questions under 10 seconds each. Earn up to <span className="font-semibold font-mono text-[#0D7A5F]">BDT 1.50</span> for high accuracy.
+              Answer 3 quick digital knowledge questions in under 10 seconds each to test your speed and accuracy.
             </p>
+
+            <div className="bg-[#FEF7E0] border border-[#F3DFA2] rounded-lg p-3 text-[11.5px] text-slate-700 leading-relaxed text-left">
+              <strong className="text-slate-900 block mb-0.5">অনুশীলন নোটিশ:</strong>
+              গেমিং টুর্নামেন্টটি মেম্বারদের মেধা ও জ্ঞান পরীক্ষার জন্য সংরক্ষিত। এখান থেকে কোনো প্রকার ক্যাশ বা একাউন্ট ব্যালেন্স যুক্ত হবে না।
+            </div>
 
             <button
               onClick={startTournament}
-              className="w-full bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-3 rounded-lg transition-colors text-xs cursor-pointer"
+              className="w-full bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-3 rounded-lg transition-colors text-xs cursor-pointer shadow-xs"
             >
               Enter Tournament Round
             </button>
@@ -184,31 +174,34 @@ const GamingTournamentApp: React.FC = () => {
               You scored <span className="font-semibold font-mono text-[#111827]">{score}</span> out of <span className="font-semibold font-mono text-[#111827]">{QUESTIONS.length}</span> correct answers.
             </p>
 
-            {!rewardClaimed ? (
-              <button
-                onClick={handleClaimPrize}
-                className="w-full bg-[#0D7A5F] hover:bg-[#09604A] text-white font-semibold py-3 rounded-lg transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Award size={15} />
-                <span>Claim Tournament Prize ({score >= 2 ? 'BDT 1.50' : 'BDT 0.50'})</span>
-              </button>
-            ) : (
-              <div className="p-3 bg-[#ECFDF5] text-[#065F46] font-medium text-xs rounded-lg border border-[#A7F3D0] flex items-center justify-center gap-2">
-                <CheckCircle2 size={15} />
-                <span>Reward deposited into your account balance.</span>
+            <div className="p-3.5 bg-blue-50 border border-blue-200 text-[#0A4D8C] rounded-lg text-xs font-medium space-y-1">
+              <div className="font-semibold flex items-center justify-center gap-1.5">
+                <CheckCircle2 size={15} /> রাউন্ড সফলভাবে সম্পন্ন হয়েছে
               </div>
-            )}
+              <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                এই গেমিং টুর্নামেন্টটি শুধুমাত্র মেধা ও জ্ঞান যাচাইয়ের জন্য। এখান থেকে কোনো প্রকার ব্যালেন্স বা টাকা অ্যাকাউন্টে যুক্ত হবে না।
+              </p>
+            </div>
 
-            <button
-              onClick={startTournament}
-              className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-2.5 rounded-lg transition-colors text-xs cursor-pointer"
-            >
-              Play Another Round
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <button
+                onClick={startTournament}
+                className="flex-1 bg-[#0A4D8C] hover:bg-[#083D70] text-white font-semibold py-2.5 rounded-lg transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw size={14} />
+                <span>Play Another Round</span>
+              </button>
+              <button
+                onClick={() => navigate('/')}
+                className="sm:w-36 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-semibold py-2.5 rounded-lg transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Back to Home</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
           </div>
         )}
       </div>
     </div>
   );
 };
-

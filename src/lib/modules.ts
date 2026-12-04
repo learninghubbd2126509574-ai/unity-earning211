@@ -135,10 +135,10 @@ export const WORK_MODULES: WorkModuleInfo[] = [
     title: 'Gaming Tournament',
     shortDesc: 'Compete in live trivia, speed challenges & leaderboard tournaments.',
     route: '/module/gaming-tournament',
-    badge: 'Prizes',
+    badge: 'Skill Test',
     iconName: 'Gamepad2',
     color: 'bg-fuchsia-100 text-fuchsia-600',
-    rateInfo: 'BDT 50 prize pool tournaments'
+    rateInfo: 'Skill & Knowledge Assessment'
   },
   {
     id: 'website_visit',
